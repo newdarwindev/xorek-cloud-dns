@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "environment": "live",
+  "account": "operator@example.invalid",
+  "zone": "example.test",
+  "zoneId": "700001",
+  "protectedNames": ["legacy", "preview.sandbox"],
+  "changes": []
+}

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<title>Xorek DNS simulator · offline</title>
+<style>
+body{font:16px system-ui;margin:30px;background:#f5f7fb;color:#1c2938}
+header{display:flex;justify-content:space-between;color:#265ca3;margin-bottom:36px}
+button,input,select{font:inherit;padding:7px 14px;margin:5px;border:1px solid #b4c6d2;background:white;border-radius:4px}
+table{width:100%;table-layout:fixed;border-collapse:collapse;background:white}
+td{padding:10px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+td:first-child,td:last-child{width:20px}
+tr.selected{background:#d6eaff}
+section,isp-field-base{display:flex;align-items:center;padding:12px}
+section > :first-child,isp-field-base label{width:110px}
+section input{width:530px}
+isp-field-base span[data-control]{display:inline-block;padding:9px;border:1px solid #aab;background:white}
+aside{padding:6px;position:fixed;top:70px;left:370px;background:#fff;box-shadow:0 0 6px #789}
+aside div{padding:6px 16px;cursor:pointer}aside div:hover{background:#ddd}
+dialog{border:1px solid #bbc}
+</style>
+<header><strong>Offline DNS simulator</strong><span class="isp-user-menu-anchor__label" id="operator"></span></header>
+<div class="layout__progress-bar"></div>
+<main></main>
+<script>
+'use strict'
+const state=/*STATE*/
+const main=document.querySelector('main')
+const id=state.zoneId
+const list='/billmgr?startform=domain.opdns&elid='+id
+let picked=-1,number=0
+const operator=document.querySelector('#operator')
+operator.textContent=state.account
+const setUrl=to=>history.replaceState(null,'',to)
+const node=(name,parent,txt='',attrs={})=>{
+  const el=document.createElement(name)
+  el.textContent=txt
+  for(const [key,value] of Object.entries(attrs)) el.setAttribute(key,value)
+  parent.appendChild(el)
+  return el
+}
+const button=(parent,txt,click)=>{
+  const b=node('button',parent,txt,{type:'button'})
+  b.onclick=click
+  return b
+}
+const options={Type:['A','AAAA','CNAME','MX','TXT','SRV','CAA','SPF','TLSA','SSHFP'],
+  TTL:['15 minutes','1 hour','3 hours','6 hours','12 hours','1 day']}
+function choice(label,initial,onchange) {
+  const row=node('isp-field-base',main)
+  node('span',node('span',node('label',row)),label)
+  if(state.native) {
+    const select=node('select',row,'',{'aria-label':label})
+    for(const x of options[label]) node('option',select,x)
+    select.value=initial
+    select.onchange=()=>onchange(select.value)
+  } else {
+    const control=node('span',row,initial,{'data-control':label,tabindex:'0'})
+    control.onclick=()=>{
+      document.querySelector('aside')?.remove()
+      const menu=node('aside',document.body)
+      if(label==='Type') node('input',menu).focus()
+      for (const x of options[label]){
+        const item=node('div',menu,x)
+        item.onclick=()=>{control.textContent=x;menu.remove();onchange(x)}
+      }
+    }
+  }
+}
+function field(label,initial){
+  const row=node('section',main)
+  node('label',row,label,{'for':label.split(' ')[0]})
+  const value=node('input',row,'',{id:label.split(' ')[0],placeholder:''})
+  value.value=initial
+  return value
+}
+function showList(){
+  main.replaceChildren()
+  operator.textContent=state.account
+  if (state.expired){operator.textContent='';node('input',main,'',{type:'password'});return}
+  setUrl(list)
+  node('h1',main,'DNS zone '+state.zone+' - '+id)
+  button(main,'Update data',async()=>{
+    const bar=node('ispui-progress-bar',document.querySelector('.layout__progress-bar'))
+    const next=await fetch('/fixture/refresh')
+    Object.assign(state,await next.json())
+    bar.remove()
+    picked=-1
+    number=0
+    showList()
+  }).setAttribute('data-ispui-dropdown-text','Update data')
+  button(main,'Add',()=>editor(-1))
+  button(main,'Edit',()=>picked>=0 && editor(picked))
+  button(main,'Delete',()=>picked>=0 && remove(picked))
+  node('input',main,'',{placeholder:'Search CTRL+SHIFT+F'}).value=state.filter
+  const count=node('span',main,picked<0?' Total: '+state.total+' ':' Selected items: 1 ')
+  const row=node('tr',node('tbody',node('table',main)))
+  for(const v of ['','Name','Type','Value','Priority','TTL, s',''])node('th',row,' '+v+' ')
+  const body=node('tbody',node('table',main))
+  const low=number*state.pageSize
+  state.rows.slice(low,low+state.pageSize).forEach((r,i)=>{
+    const index=low+i,tr=node('tr',body)
+    if(index===picked)tr.className='selected'
+    for(const v of ['',r.name,r.type,r.short||r.value,r.priority||'',String(r.ttl),''])node('td',tr,' '+v+' ')
+    tr.onclick=()=>{
+      picked=index
+      for(const item of body.rows)item.className=''
+      tr.className='selected'
+      count.textContent='Selected items: 1'
+    }
+  })
+  if(low+state.pageSize<state.rows.length && !state.brokenPager)
+    button(main,'Next page',()=>{number++;picked=-1;showList()})
+}
+async function editor(index){
+  const creating=index<0
+  const r=creating?{name:'',type:'A',value:'',label:'1 hour'}:state.rows[index]
+  const result=await fetch('/fixture/open?index='+index)
+  if(!result.ok)return
+  const from=await result.json()
+  const parent=state.wrongEditor?'800008':id
+  setUrl('/billmgr?startform=domain.opdns.edit&plid='+parent+(creating?'':'&elid='+encodeURIComponent(r.name)))
+  main.replaceChildren()
+  node('h1',main,creating?'New DNS record':'DNS record '+r.type+' '+r.name+' - '+r.name)
+  if(state.loginDuringForm){node('input',main,'',{type:'password'});return}
+  let type=r.type,ttl=r.label
+  choice('Type',type,v=>{type=v})
+  const name=field('Name',r.name),value=field('Value *',from.value??r.value)
+  choice('TTL',ttl,v=>{ttl=v})
+  if (state.mangle)value.onblur=()=>{value.value+='changed'}
+  button(main,'Ok',()=>save(index,{type,ttl,name:name.value,value:value.value}))
+  if(state.duplicateOk)button(main,'Ok',()=>{})
+  button(main,'Cancel',showList)
+}
+function remove(index){
+  if(state.nativeDelete) {
+    if(confirm('Delete selected DNS record?'))save(index,null)
+    return
+  }
+  const box=node('dialog',main)
+  node('p',box,'Do you want to delete the selected DNS record?')
+  button(box,'Cancel',()=>box.remove())
+  button(box,'Ok',()=>{save(index,null)})
+  box.showModal()
+}
+async function save(index,record){
+  const reply=await fetch('/fixture/save',{method:'POST',body:JSON.stringify({index,record})})
+  if(reply.ok) {
+    if(state.lostReply) {main.replaceChildren();node('h1',main,'Save status unavailable');return}
+    picked=-1
+    await Promise.resolve()
+    location.replace(list)
+  }
+}
+showList()
+</script>
+</html>

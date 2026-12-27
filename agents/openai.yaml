@@ -1,0 +1,7 @@
+interface:
+  display_name: "Xorek Cloud DNS"
+  short_description: "Review and apply supervised Xorek DNS changes"
+  default_prompt: "Use $xorek-cloud-dns to preview a DNS change in Xorek Cloud."
+
+policy:
+  allow_implicit_invocation: true

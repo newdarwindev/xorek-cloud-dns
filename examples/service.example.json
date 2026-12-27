@@ -1,0 +1,10 @@
+{
+  "host": "preview.sandbox.example.test",
+  "signInPath": "/sign-in",
+  "title": "Example sign-in",
+  "denialPath": "/status",
+  "denialStatus": 401,
+  "existing": [
+    { "host": "legacy.example.test", "path": "/", "expectedTitle": "Example site" }
+  ]
+}

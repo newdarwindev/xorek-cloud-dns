@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "environment": "simulation",
+  "zone": "example.test",
+  "zoneId": "700001",
+  "account": "operator@example.invalid",
+  "changes": [
+    {
+      "op": "create",
+      "after": {
+        "name": "_openai-site-verification.preview.sandbox",
+        "type": "TXT",
+        "value": "synthetic-verification-0e68b2e0",
+        "ttl": 3600
+      },
+      "authority": {
+        "decision": "simulation-batch",
+        "ownerEvidence": "synthetic-owner",
+        "useEvidence": "synthetic-occupancy",
+        "continuity": "preserve-existing",
+        "fallback": "withdraw-route-then-bindings",
+        "disposition": "preserve"
+      }
+    },
+    {
+      "op": "create",
+      "after": {
+        "name": "_cf-custom-hostname.preview.sandbox",
+        "type": "TXT",
+        "value": "synthetic-host-binding-86d02790",
+        "ttl": 3600
+      },
+      "authority": {
+        "decision": "simulation-batch",
+        "ownerEvidence": "synthetic-owner",
+        "useEvidence": "synthetic-occupancy",
+        "continuity": "preserve-existing",
+        "fallback": "withdraw-route-then-bindings",
+        "disposition": "preserve"
+      }
+    },
+    {
+      "op": "create",
+      "after": {
+        "name": "preview.sandbox",
+        "type": "CNAME",
+        "value": "edge.example.net.",
+        "ttl": 3600
+      },
+      "authority": {
+        "decision": "simulation-batch",
+        "ownerEvidence": "synthetic-owner",
+        "useEvidence": "synthetic-occupancy",
+        "continuity": "preserve-existing",
+        "fallback": "withdraw-route-then-bindings",
+        "disposition": "preserve"
+      }
+    }
+  ]
+}
